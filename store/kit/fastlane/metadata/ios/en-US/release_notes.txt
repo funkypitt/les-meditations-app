@@ -1,0 +1,6 @@
+A new look: black on white, large type, dark mode.
+• Categories on the home page, every recording with its length.
+• One playback bar at the bottom of every screen: play, pause, stop.
+• "Keep on the phone" to listen offline; an "Offline" tab.
+• Playback always starts at the beginning of the recording.
+• Play, pause and stop from the lock screen and the earbuds.

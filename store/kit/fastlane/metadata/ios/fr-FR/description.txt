@@ -1,0 +1,15 @@
+Les méditations guidées de pleine conscience (mindfulness) d'enpleineconscience.ch, dans une application sobre, gratuite et sans publicité.
+
+Elle s'adresse d'abord aux participantes et participants des cours de pleine conscience de 6 à 10 semaines (MBSR, MBCT, MBRP, MB-EAT, MECL, etc.) accompagnés par une formatrice ou un formateur qualifié, mais elle est à la disposition de toutes et tous.
+
+Comment ça marche
+• Les enregistrements sont classés par catégorie : bodyscan, assises centrées sur la respiration, étirements et yoga, bienveillance, silences avec sons de bols, mini-méditations, suites méditatives, et les causeries d'enpleineconscience.ch.
+• Chaque enregistrement indique sa durée. Un bouton pour l'écouter, un autre pour le garder sur le téléphone.
+• « Garder sur le téléphone » permet d'écouter sans connexion, par exemple en mode avion. Tout ce qui est gardé se retrouve dans l'onglet « Hors ligne ».
+• L'écoute continue écran éteint ; lecture, pause et arrêt depuis l'écran de verrouillage ou les écouteurs.
+• Un affichage noir sur blanc, en grands caractères, et un mode sombre.
+
+Cette application est et restera gratuite et sans publicité. Je vous souhaite une bonne écoute, et j'espère qu'elle contribuera à enrichir votre pratique méditative.
+
+Pierre Gallaz · enpleineconscience.ch
+Application développée avec Claude Code à partir d'Anytime Podcast Player (Ben Hills, licence BSD-3).

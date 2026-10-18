@@ -1,0 +1,91 @@
+# Les méditations — mise à jour des fiches Play Store et App Store, sans jamais publier.
+# Les boutons finaux (Start rollout / Submit for review) restent dans les mains de l'auteur.
+#
+#   fastlane android listing [dry:true]   fiche Play : textes + icône + bandeau + captures
+#   fastlane android promote               version 50012 : beta → production, en BROUILLON
+#   fastlane android upload_aab aab:PATH   secours : dépose un .aab en brouillon de production
+#   fastlane ios listing [build:50012]     fiche App Store + captures sur la version 50.0.12, sans soumettre
+
+PACKAGE      = 'enpleineconscience.lesmeditations'
+BUNDLE_ID    = 'ch.enpleineconscience.lesmeditations'
+VERSION_CODE = 50012        # versionCode Android du build Codemagic
+IOS_VERSION  = '50.0.12'    # MARKETING_VERSION du build Codemagic (le store affiche ce numéro)
+
+def play_key
+  ENV['PLAY_JSON_KEY'] or UI.user_error!('PLAY_JSON_KEY manquant (fastlane/.env) : chemin de la clé JSON du compte de service Google Play')
+end
+
+def asc_key
+  if ENV['ASC_KEY_ID'].to_s != '' && ENV['ASC_ISSUER_ID'].to_s != '' && ENV['ASC_KEY_PATH'].to_s != ''
+    app_store_connect_api_key(key_id: ENV['ASC_KEY_ID'], issuer_id: ENV['ASC_ISSUER_ID'],
+                              key_filepath: ENV['ASC_KEY_PATH'], in_house: false)
+  else
+    UI.important 'Pas de clé API App Store Connect : connexion par identifiant Apple (FASTLANE_USER), code à deux facteurs demandé.'
+    nil
+  end
+end
+
+platform :android do
+  desc 'Fiche Play : textes, icône, bandeau, captures (dry:true = validation seule, rien n\'est envoyé)'
+  lane :listing do |o|
+    opts = {
+      package_name: PACKAGE, json_key: play_key,
+      metadata_path: 'fastlane/metadata/android',
+      skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true,
+      skip_upload_metadata: false, skip_upload_images: false, skip_upload_screenshots: false,
+      validate_only: o[:dry] == true,
+    }
+    begin
+      supply(**opts)
+    rescue => e
+      raise unless e.message.include?('changesNotSentForReview')
+      UI.important 'Google exige que ces changements soient envoyés en relecture depuis la Console : nouvel essai avec changes_not_sent_for_review. Il faudra cliquer « Envoyer pour examen » dans Aperçu de la publication.'
+      supply(**opts.merge(changes_not_sent_for_review: true))
+    end
+    UI.success(o[:dry] ? 'Validation réussie, rien n\'a été envoyé.' : 'Fiche Play mise à jour (textes et images). Aucune version publiée.')
+  end
+
+  desc 'Promeut le build 50012 de la piste beta vers production, en BROUILLON, avec les notes de version'
+  lane :promote do
+    supply(
+      package_name: PACKAGE, json_key: play_key,
+      metadata_path: 'fastlane/metadata/android',
+      track: 'beta', track_promote_to: 'production', track_promote_release_status: 'draft',
+      version_code: VERSION_CODE,
+      skip_upload_apk: true, skip_upload_aab: true, skip_upload_metadata: true,
+      skip_upload_images: true, skip_upload_screenshots: true, skip_upload_changelogs: false,
+    )
+    UI.success 'Brouillon de production créé. Dans la Play Console : Production → Examiner la version → Déployer en production.'
+  end
+
+  desc 'Secours : dépose un .aab (téléchargé depuis Codemagic) en brouillon de production'
+  lane :upload_aab do |o|
+    UI.user_error!('aab:CHEMIN requis') unless o[:aab] && File.exist?(o[:aab])
+    supply(
+      package_name: PACKAGE, json_key: play_key, aab: o[:aab],
+      metadata_path: 'fastlane/metadata/android',
+      track: 'production', release_status: 'draft',
+      skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true, skip_upload_changelogs: false,
+    )
+  end
+end
+
+platform :ios do
+  desc 'Fiche App Store + captures sur la version 50.0.12, sans soumettre (build:50012 pour attacher le build TestFlight)'
+  lane :listing do |o|
+    key = asc_key
+    opts = {
+      app_identifier: BUNDLE_ID, app_version: IOS_VERSION,
+      metadata_path: 'fastlane/metadata/ios',
+      screenshots_path: 'fastlane/screenshots/ios',
+      skip_binary_upload: true, overwrite_screenshots: true,
+      submit_for_review: false, automatic_release: false,
+      run_precheck_before_submit: false, precheck_include_in_app_purchases: false,
+      force: true,
+    }
+    opts[:api_key] = key if key
+    opts[:build_number] = o[:build].to_s if o[:build]
+    deliver(**opts)
+    UI.success 'Version 50.0.12 préparée dans App Store Connect (textes, captures). Rien n\'est soumis : Ajouter pour examen → Soumettre, à la main.'
+  end
+end

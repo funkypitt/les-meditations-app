@@ -1,0 +1,15 @@
+The guided mindfulness meditations of enpleineconscience.ch (in French), in a plain app that is free and has no ads.
+
+It is meant first for people taking a 6 to 10 week mindfulness course (MBSR, MBCT, MBRP, MB-EAT, and others) with a qualified teacher, but anyone may use it.
+
+How it works
+• Recordings are sorted by category: body scan, sitting with the breath, stretching and yoga, kindness, silences with singing bowls, mini-meditations, meditation sequences, and the talks of enpleineconscience.ch.
+• Every recording shows its length. One button to listen, another to keep it on the phone.
+• "Keep on the phone" lets you listen without a connection, in airplane mode for instance. Everything you keep is listed under "Offline".
+• Listening goes on with the screen off; play, pause and stop from the lock screen or the earbuds.
+• Black on white, in large type, with a dark mode.
+
+The app is and will stay free and without ads. I wish you good listening, and hope it helps your practice.
+
+Pierre Gallaz · enpleineconscience.ch
+Built with Claude Code from Anytime Podcast Player (Ben Hills, BSD-3 licence).

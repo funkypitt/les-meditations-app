@@ -1,0 +1,6 @@
+Nouvelle présentation : noir sur blanc, grands caractères, mode sombre.
+• Les catégories sur la page d'accueil, chaque enregistrement avec sa durée.
+• Une seule barre de lecture, au bas de chaque écran : lecture, pause, arrêt.
+• « Garder sur le téléphone » pour écouter hors ligne ; onglet « Hors ligne ».
+• La lecture reprend toujours au début de l'enregistrement.
+• Prêt pour Android 15 et 16.

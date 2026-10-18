@@ -1,0 +1,5 @@
+# Les méditations — identifiants des deux boutiques
+package_name "enpleineconscience.lesmeditations"        # Google Play
+app_identifier "ch.enpleineconscience.lesmeditations"   # App Store (bundle id)
+# L'identifiant Apple n'est utile que sans clé API App Store Connect :
+# apple_id ENV["FASTLANE_USER"]
