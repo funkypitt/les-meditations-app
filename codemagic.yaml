@@ -79,6 +79,17 @@ workflows:
         UPLOAD_SCREENSHOTS: "yes"
         APP_STORE_VERSION: "5.0.13"
     scripts:
+      - name: Check the App Store Connect key
+        script: |
+          #!/bin/bash
+          # Before the twenty minutes of build and walk, not after.
+          set -e
+          [ "$UPLOAD_SCREENSHOTS" = yes ] || exit 0
+          trap 'rm -f asc_key.json' EXIT
+          python3 tools/asc_key_json.py asc_key.json
+          fastlane run latest_testflight_build_number api_key_path:asc_key.json \
+            app_identifier:ch.enpleineconscience.lesmeditations 2>&1 | grep -v -i "private" | tail -6
+          [ "${PIPESTATUS[0]}" = 0 ]
       - name: Get dependencies
         script: flutter pub get
       - name: Build for the simulator
@@ -214,13 +225,7 @@ workflows:
             done
           done
           sips -g pixelWidth -g pixelHeight fastlane-shots/fr-FR/*.jpg | paste - - -
-          python3 - <<'PY'
-          import json, os
-          json.dump({"key_id": os.environ["APP_STORE_CONNECT_KEY_IDENTIFIER"],
-                     "issuer_id": os.environ["APP_STORE_CONNECT_ISSUER_ID"],
-                     "key": os.environ["APP_STORE_CONNECT_PRIVATE_KEY"],
-                     "in_house": False}, open("asc_key.json", "w"))
-          PY
+          python3 tools/asc_key_json.py asc_key.json
           fastlane deliver --api_key_path asc_key.json \
             --app_identifier ch.enpleineconscience.lesmeditations --platform ios \
             --app_version "$APP_STORE_VERSION" --skip_app_version_update true \
