@@ -87,6 +87,63 @@ workflows:
             exit 1
           fi
           tail -5 build-sim.log
+      - name: Launch the app and report
+        script: |
+          #!/bin/bash
+          # Starts the app by itself on an iPhone simulator: says whether it is still alive
+          # after 5, 15 and 30 s, and shows its console and any crash report.
+          BUNDLE=ch.enpleineconscience.lesmeditations
+          TYPE=$(xcrun simctl list devicetypes | grep -E "iPhone 1[678] Pro Max \(" | head -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
+          UDID=$(xcrun simctl create launch-check "$TYPE")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          mkdir -p diag
+          (xcrun simctl launch --console-pty "$UDID" "$BUNDLE" > diag/app-console.log 2>&1 &)
+          VERDICT=ALIVE
+          for t in 5 15 30; do
+            case $t in 5) sleep 5;; 15) sleep 10;; *) sleep 15;; esac
+            xcrun simctl io "$UDID" screenshot "diag/at-${t}s.png" > /dev/null 2>&1 || true
+            if xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE"; then
+              echo "=== at ${t}s: process ALIVE"
+            else
+              echo "=== at ${t}s: process GONE"; VERDICT=GONE
+            fi
+          done
+          echo "=== app console (last lines)"
+          tail -40 diag/app-console.log | cut -c1-300
+          echo "=== crash reports"
+          for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do
+            [ -e "$f" ] || { echo "none"; break; }
+            cp "$f" diag/
+            echo "--- $f"
+            grep -o -E '"(type|signal|subtype|indicator)" ?: ?"[^"]*"' "$f" | sort -u | head -12
+            grep -o -E '"(reason|details)" ?: ?\[?"[^"]{0,400}' "$f" | head -6
+            python3 - "$f" <<'PY' || true
+          import json, sys
+          text = open(sys.argv[1]).read()
+          body = json.loads(text[text.index("\n") + 1:])
+          print("exception:", body.get("exception"))
+          print("termination:", body.get("termination"))
+          asi = body.get("asi")
+          if asi: print("asi:", json.dumps(asi)[:1500])
+          images = body.get("usedImages", [])
+          for th in body.get("threads", []):
+              if th.get("triggered"):
+                  for fr in th.get("frames", [])[:28]:
+                      img = images[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex", -1) < len(images) else "?"
+                      print("  ", img, fr.get("symbol", "?"))
+          lef = body.get("lastExceptionBacktrace")
+          if lef:
+              print("last exception backtrace:")
+              for fr in lef[:28]:
+                  img = images[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex", -1) < len(images) else "?"
+                  print("  ", img, fr.get("symbol", "?"))
+          PY
+          done
+          xcrun simctl shutdown "$UDID"
+          xcrun simctl delete "$UDID"
+          [ "$VERDICT" = ALIVE ]
       - name: Walk through the app and take the screenshots
         script: |
           #!/bin/bash
@@ -143,3 +200,4 @@ workflows:
     artifacts:
       - screenshots/**/*.png
       - build-sim.log
+      - diag/*
