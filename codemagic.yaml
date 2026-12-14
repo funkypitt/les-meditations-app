@@ -67,10 +67,17 @@ workflows:
     name: iPhone and iPad screenshots (simulator)
     max_build_duration: 60
     instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
     environment:
       flutter: 3.41.2
       xcode: 26.6  # Xcode 27.2 fails to build the app for now (2026-12-14)
       cocoapods: default
+      vars:
+        # "yes" sends the screenshots to the version below, which must exist in
+        # App Store Connect and still be in preparation. Nothing is submitted.
+        UPLOAD_SCREENSHOTS: "yes"
+        APP_STORE_VERSION: "5.0.13"
     scripts:
       - name: Get dependencies
         script: flutter pub get
@@ -193,6 +200,33 @@ workflows:
           ls -lR screenshots/
           test "$(ls screenshots/iphone/*.png | wc -l)" -ge 5
           test "$(ls screenshots/ipad/*.png | wc -l)" -ge 5
+      - name: Send the screenshots to App Store Connect
+        script: |
+          #!/bin/bash
+          set -e
+          [ "$UPLOAD_SCREENSHOTS" = yes ] || { echo "UPLOAD_SCREENSHOTS is not yes: nothing sent"; exit 0; }
+          trap 'rm -f asc_key.json' EXIT
+          rm -rf fastlane-shots && mkdir -p fastlane-shots/fr-FR
+          for kind in iphone ipad; do
+            for f in screenshots/$kind/0[1-5]-*.png; do
+              # App Store Connect refuses an alpha channel: JPEG has none.
+              sips -s format jpeg -s formatOptions 95 "$f" --out "fastlane-shots/fr-FR/${kind}-$(basename "${f%.png}").jpg" > /dev/null
+            done
+          done
+          sips -g pixelWidth -g pixelHeight fastlane-shots/fr-FR/*.jpg | paste - - -
+          python3 - <<'PY'
+          import json, os
+          json.dump({"key_id": os.environ["APP_STORE_CONNECT_KEY_IDENTIFIER"],
+                     "issuer_id": os.environ["APP_STORE_CONNECT_ISSUER_ID"],
+                     "key": os.environ["APP_STORE_CONNECT_PRIVATE_KEY"],
+                     "in_house": False}, open("asc_key.json", "w"))
+          PY
+          fastlane deliver --api_key_path asc_key.json \
+            --app_identifier ch.enpleineconscience.lesmeditations --platform ios \
+            --app_version "$APP_STORE_VERSION" --skip_app_version_update true \
+            --screenshots_path fastlane-shots --overwrite_screenshots true \
+            --skip_metadata true --skip_binary_upload true \
+            --run_precheck_before_submit false --submit_for_review false --force true
       - name: Crash reports, if any
         script: |
           ls -l ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i runner || echo "no crash report for Runner"
