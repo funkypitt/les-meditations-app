@@ -5,17 +5,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Paper and ink, as in the Reader's apps: black type on a white page, white on
-/// black at night, hairlines instead of tinted boxes, no shadows anywhere.
-/// Burgundy, from the logo, is the one accent and is reserved for what plays:
-/// the play button and the progress line.
+/// Warm parchment and espresso palette shared with enpleineconscience.ch:
+/// soft parchment ground (#FAF7F4), linen cards (#F1EDEA), warm dark charcoal
+/// at night (#1A1412), and the logo burgundy (#5C1010) for playback accents.
 class Palette {
   final Color ground; // scaffold, app bar, sheets
-  final Color tint; // soft surfaces: rows, chips, quiet buttons
+  final Color tint; // soft surfaces: cards, chips, quiet buttons
   final Color tintStrong; // pressed / selected surfaces, nav indicator
   final Color ink; // primary text
   final Color inkSoft; // secondary text, icons
-  final Color line; // hairline dividers
+  final Color line; // hairline dividers, card borders
   final Color accent; // burgundy: play, progress
   final Color onAccent;
   final Brightness brightness;
@@ -33,25 +32,25 @@ class Palette {
   });
 
   static const light = Palette(
-    ground: Color(0xFFFFFFFF),
-    tint: Color(0xFFF3F3F3),
-    tintStrong: Color(0xFFE3E3E3),
-    ink: Color(0xFF111111),
-    inkSoft: Color(0xFF666666),
-    line: Color(0xFFDDDDDD),
+    ground: Color(0xFFFAF7F4),
+    tint: Color(0xFFF1EDEA),
+    tintStrong: Color(0xFFE7DDD3),
+    ink: Color(0xFF3A261E),
+    inkSoft: Color(0xFF7A635A),
+    line: Color(0xFFE2D7CD),
     accent: Color(0xFF5C1010),
     onAccent: Color(0xFFFFFFFF),
     brightness: Brightness.light,
   );
 
   static const dark = Palette(
-    ground: Color(0xFF000000),
-    tint: Color(0xFF161616),
-    tintStrong: Color(0xFF2A2A2A),
-    ink: Color(0xFFFFFFFF),
-    inkSoft: Color(0xFFA0A0A0),
-    line: Color(0xFF333333),
-    accent: Color(0xFFC2504E),
+    ground: Color(0xFF1A1412),
+    tint: Color(0xFF251D1A),
+    tintStrong: Color(0xFF332824),
+    ink: Color(0xFFF4EDE8),
+    inkSoft: Color(0xFFB5A49B),
+    line: Color(0xFF3A2F2B),
+    accent: Color(0xFFC95B58),
     onAccent: Color(0xFFFFFFFF),
     brightness: Brightness.dark,
   );
@@ -61,9 +60,18 @@ class Palette {
 }
 
 TextTheme _textTheme(Palette p) {
-  // The platform's own sans (Roboto, San Francisco): the face of the rest of
-  // the phone, and the Reader's "sans" choice. Nothing bundled.
-  TextStyle s(double size, double height, FontWeight weight, {Color? color, double spacing = 0}) => TextStyle(
+  // Fraunces SemiBold for display/section titles (matching enpleineconscience.ch),
+  // platform sans for body copy and episode lists for effortless reading.
+  TextStyle s(
+    double size,
+    double height,
+    FontWeight weight, {
+    Color? color,
+    double spacing = 0,
+    String? family,
+  }) =>
+      TextStyle(
+        fontFamily: family,
         fontSize: size,
         height: height / size,
         fontWeight: weight,
@@ -72,14 +80,14 @@ TextTheme _textTheme(Palette p) {
       );
 
   return TextTheme(
-    displayLarge: s(40, 48, FontWeight.w700),
-    displayMedium: s(34, 42, FontWeight.w700),
-    displaySmall: s(30, 38, FontWeight.w700),
-    headlineLarge: s(28, 36, FontWeight.w700),
-    headlineMedium: s(24, 32, FontWeight.w700),
-    headlineSmall: s(22, 30, FontWeight.w700),
-    titleLarge: s(23, 31, FontWeight.w700),
-    titleMedium: s(19, 27, FontWeight.w400),
+    displayLarge: s(40, 48, FontWeight.w600, family: 'Fraunces'),
+    displayMedium: s(34, 42, FontWeight.w600, family: 'Fraunces'),
+    displaySmall: s(30, 38, FontWeight.w600, family: 'Fraunces'),
+    headlineLarge: s(28, 36, FontWeight.w600, family: 'Fraunces'),
+    headlineMedium: s(24, 32, FontWeight.w600, family: 'Fraunces'),
+    headlineSmall: s(22, 30, FontWeight.w600, family: 'Fraunces'),
+    titleLarge: s(23, 30, FontWeight.w600, family: 'Fraunces'),
+    titleMedium: s(19, 26, FontWeight.w600, family: 'Fraunces'),
     titleSmall: s(17, 24, FontWeight.w400),
     bodyLarge: s(18, 26, FontWeight.w400),
     bodyMedium: s(17, 25, FontWeight.w400),

@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:anytime/bloc/podcast/podcast_bloc.dart';
 import 'package:anytime/bloc/settings/settings_bloc.dart';
+import 'package:anytime/core/meditation_catalog.dart';
 import 'package:anytime/entities/episode.dart';
 import 'package:anytime/entities/feed.dart';
 import 'package:anytime/entities/podcast.dart';
@@ -358,11 +359,27 @@ class _PodcastTitleState extends State<PodcastTitle> with SingleTickerProviderSt
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // The category: its name, then its description. The artwork is the
-          // same logo for every category and the author line never changes.
+          // The category: its medallion illustration and its name, then its description.
           Padding(
             padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
-            child: Text(widget.podcast.title, style: theme.textTheme.titleLarge),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (MeditationCatalog.assetForFeedUrl(widget.podcast.url) case final asset?) ...[
+                  ExcludeSemantics(
+                    child: SizedBox(
+                      width: 56.0,
+                      height: 56.0,
+                      child: Image.asset(asset, fit: BoxFit.contain),
+                    ),
+                  ),
+                  const SizedBox(width: 14.0),
+                ],
+                Expanded(
+                  child: Text(widget.podcast.title, style: theme.textTheme.titleLarge),
+                ),
+              ],
+            ),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.start,

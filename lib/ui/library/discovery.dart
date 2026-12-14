@@ -21,12 +21,15 @@ class Discovery extends StatelessWidget {
     return MultiSliver(
       children: [
         SliverPadding(
-          padding: const EdgeInsets.only(top: 4.0, bottom: 24.0),
+          padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 28.0),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (BuildContext context, int index) {
                 final feed = MeditationCatalog.feeds[index];
-                return _CatalogTile(feed: feed);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: _CatalogTile(feed: feed),
+                );
               },
               childCount: MeditationCatalog.feeds.length,
             ),
@@ -47,18 +50,37 @@ class _CatalogTile extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = Palette.of(context);
 
-    return InkWell(
-      onTap: () => _open(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: palette.line)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 20.0),
-          child: Text(
-            feed.displayName,
-            style: theme.textTheme.titleMedium,
+    return Material(
+      color: palette.tint,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18.0),
+        side: BorderSide(color: palette.line, width: 1.2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  feed.displayName,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 14.0),
+              ExcludeSemantics(
+                child: SizedBox(
+                  width: 64.0,
+                  height: 64.0,
+                  child: Image.asset(
+                    feed.imageAsset,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

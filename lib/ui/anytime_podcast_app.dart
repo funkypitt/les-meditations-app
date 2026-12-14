@@ -371,7 +371,12 @@ class _AnytimeHomePageState extends State<AnytimeHomePage> with WidgetsBindingOb
                           const SizedBox(width: 10),
                           Text(
                             'enpleineconscience.ch',
-                            style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
+                            style: theme.textTheme.titleLarge!.copyWith(
+                              fontSize: 20,
+                              color: Palette.of(context).brightness == Brightness.light
+                                  ? Palette.of(context).accent
+                                  : Palette.of(context).ink,
+                            ),
                           ),
                         ],
                       ),
