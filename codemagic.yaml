@@ -88,7 +88,7 @@ workflows:
           trap 'rm -f asc_key.json' EXIT
           python3 tools/asc_key_json.py asc_key.json
           fastlane run latest_testflight_build_number api_key_path:asc_key.json \
-            app_identifier:ch.enpleineconscience.lesmeditations 2>&1 | grep -v -i "private" | tail -6
+            app_identifier:ch.enpleineconscience.lesmeditations 2>&1 | grep -E "\\[!\\]|Latest|Result|rror" | cut -c1-300 | tail -6
           [ "${PIPESTATUS[0]}" = 0 ]
       - name: Get dependencies
         script: flutter pub get

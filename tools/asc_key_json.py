@@ -29,8 +29,26 @@ def pem(raw: str) -> str:
     return "\n".join([BEGIN, *lines, END]) + "\n"
 
 
+def resolve(value: str) -> str:
+    """Codemagic hands a value over as itself, as @file:<path> or as @env:<NAME>."""
+    for _ in range(3):
+        if value.startswith("@file:"):
+            value = open(os.path.expanduser(value[6:])).read()
+        elif value.startswith("@env:"):
+            value = os.environ[value[5:]]
+        elif "BEGIN" not in value and len(value) < 200 and os.path.isfile(os.path.expanduser(value.strip())):
+            value = open(os.path.expanduser(value.strip())).read()
+        else:
+            break
+    return value
+
+
 def main() -> None:
-    raw = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"]
+    first = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"]
+    shape = ("@file" if first.startswith("@file:") else "@env" if first.startswith("@env:")
+             else "path" if first.startswith(("/", "~")) else "value")
+    print(f"variable: {len(first)} characters, shape {shape}")
+    raw = resolve(first)
     print(f"key as received: {len(raw)} characters, {raw.count(chr(10))} line ends, "
           f"header {'present' if 'BEGIN' in raw else 'absent'}")
     with open(sys.argv[1], "w") as out:
