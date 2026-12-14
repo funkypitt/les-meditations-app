@@ -40,7 +40,7 @@ workflows:
       app_store_connect: codemagic
     environment:
       flutter: 3.41.2
-      xcode: latest  # the same Xcode as ios-screenshots, which proves the launch on the current iOS
+      xcode: 26.6  # the same Xcode as ios-screenshots; the build does not pass with Xcode 27 yet
       ios_signing:
         distribution_type: app_store
         bundle_identifier: ch.enpleineconscience.lesmeditations
@@ -69,7 +69,7 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       flutter: 3.41.2
-      xcode: latest
+      xcode: 26.6  # Xcode 27.2 fails to build the app for now (2026-12-14)
       cocoapods: default
     scripts:
       - name: Get dependencies
@@ -91,12 +91,26 @@ workflows:
         script: |
           #!/bin/bash
           set -e -o pipefail
-          for kind in "iPhone 16 Pro Max" "iPad Pro 13-inch"; do
-            TYPE=$(xcrun simctl list devicetypes | grep -F "$kind" | head -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
-            echo "== $kind → $TYPE"
-            DIR="screenshots/$(echo "$kind" | cut -d' ' -f1 | tr 'A-Z' 'a-z')"
+          xcrun simctl list runtimes
+          for kind in iphone ipad; do
+            DIR="screenshots/$kind"
             mkdir -p "$DIR"
-            UDID=$(xcrun simctl create "shots-$(basename "$DIR")" "$TYPE")
+            # The first device type of the list that this Xcode can create.
+            # iPhone 6.9" gives 1320×2868, iPad 13" gives 2064×2752: the sizes App Store Connect asks for.
+            if [ "$kind" = iphone ]; then
+              CANDIDATES="iPhone 17 Pro Max|iPhone 16 Pro Max|iPhone 18 Pro Max"
+            else
+              CANDIDATES="iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)|iPad Pro 13-inch"
+            fi
+            UDID=""
+            IFS='|' read -r -a NAMES <<< "$CANDIDATES"
+            for name in "${NAMES[@]}"; do
+              TYPE=$(xcrun simctl list devicetypes | grep -F "$name (" | head -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
+              [ -n "$TYPE" ] || continue
+              if UDID=$(xcrun simctl create "shots-$kind" "$TYPE" 2>/dev/null); then echo "== $kind: $name → $TYPE"; break; fi
+              UDID=""
+            done
+            test -n "$UDID"
             xcrun simctl boot "$UDID"
             xcrun simctl bootstatus "$UDID" -b
             # The app follows the language of the device: French, then a restart to apply it.
