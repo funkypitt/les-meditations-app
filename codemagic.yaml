@@ -74,11 +74,23 @@ workflows:
     scripts:
       - name: Get dependencies
         script: flutter pub get
+      - name: Build for the simulator
+        script: |
+          #!/bin/bash
+          xcodebuild -version
+          if ! flutter build ios --simulator --debug > build-sim.log 2>&1; then
+            grep -v -E "Target Integrity|Pods\.xcodeproj$" build-sim.log | tail -40
+            echo "=== xcodebuild, errors only"
+            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build 2>&1 |
+              grep -E "error:|Error:|\*\* BUILD" | sort -u | head -60
+            exit 1
+          fi
+          tail -5 build-sim.log
       - name: Walk through the app and take the screenshots
         script: |
           #!/bin/bash
           set -e -o pipefail
-          xcodebuild -version
           for kind in "iPhone 16 Pro Max" "iPad Pro 13-inch"; do
             TYPE=$(xcrun simctl list devicetypes | grep -F "$kind" | head -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
             echo "== $kind → $TYPE"
