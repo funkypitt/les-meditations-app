@@ -40,6 +40,7 @@ workflows:
       app_store_connect: codemagic
     environment:
       flutter: 3.41.2
+      xcode: latest  # the same Xcode as ios-screenshots, which proves the launch on the current iOS
       ios_signing:
         distribution_type: app_store
         bundle_identifier: ch.enpleineconscience.lesmeditations
@@ -56,3 +57,62 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  # ── iOS: walk through the app in the simulator, one screenshot per scene ──
+  # integration_test/store_screenshots_test.dart opens a category, starts a recording
+  # and comes back; each "SHOT:<name>" line it prints is a screenshot here.
+  # Proves that the app starts and plays on the current iOS, and gives the App Store
+  # its iPhone 6.9" (1320×2868) and iPad 13" (2064×2752) screenshots, in French.
+  ios-screenshots:
+    name: iPhone and iPad screenshots (simulator)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.41.2
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get dependencies
+        script: flutter pub get
+      - name: Walk through the app and take the screenshots
+        script: |
+          #!/bin/bash
+          set -e -o pipefail
+          xcodebuild -version
+          for kind in "iPhone 16 Pro Max" "iPad Pro 13-inch"; do
+            TYPE=$(xcrun simctl list devicetypes | grep -F "$kind" | head -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
+            echo "== $kind → $TYPE"
+            DIR="screenshots/$(echo "$kind" | cut -d' ' -f1 | tr 'A-Z' 'a-z')"
+            mkdir -p "$DIR"
+            UDID=$(xcrun simctl create "shots-$(basename "$DIR")" "$TYPE")
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -b
+            # The app follows the language of the device: French, then a restart to apply it.
+            xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array fr-FR
+            xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLocale -string fr_FR
+            xcrun simctl shutdown "$UDID"
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl list devices | grep "$UDID"
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+            sleep 120  # the "Ready for Apple Intelligence" banner shows up ~90 s after boot; let it pass
+            flutter drive --driver=test_driver/integration_test.dart \
+              --target=integration_test/store_screenshots_test.dart -d "$UDID" 2>&1 |
+            while IFS= read -r line; do
+              echo "$line"
+              case "$line" in
+                *SHOT:*) name="${line##*SHOT:}"; sleep 1
+                         xcrun simctl io "$UDID" screenshot "$DIR/$name.png" ;;
+              esac
+            done
+            xcrun simctl shutdown "$UDID"
+          done
+          ls -lR screenshots/
+          test "$(ls screenshots/iphone/*.png | wc -l)" -ge 5
+          test "$(ls screenshots/ipad/*.png | wc -l)" -ge 5
+      - name: Crash reports, if any
+        script: |
+          ls -l ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i runner || echo "no crash report for Runner"
+        ignore_failure: true
+    artifacts:
+      - screenshots/**/*.png

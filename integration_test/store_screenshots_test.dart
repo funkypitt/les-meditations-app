@@ -6,6 +6,12 @@
 //
 // The walk uses real feeds from enpleineconscience.ch: the emulator needs
 // network access, and the category tapped below must exist in the catalog.
+//
+// On iOS (codemagic.yaml, ios-screenshots) the pictures are taken from outside,
+// by the simulator, so that they are the real iPhone and iPad screens: each
+// "SHOT:<name>" line printed here tells the script to take one.
+
+import 'dart:io';
 
 import 'package:anytime/services/settings/mobile_settings_service.dart';
 import 'package:anytime/ui/anytime_podcast_app.dart';
@@ -32,7 +38,7 @@ void main() {
     await binding.convertFlutterSurfaceToImage();
     await _waitFor(tester, find.text('Bodyscan'), timeout: const Duration(seconds: 40), binding: binding);
     await _settle(tester);
-    await binding.takeScreenshot('01-accueil');
+    await _shot(binding, tester, '01-accueil');
 
     // The category page: name, description and the first recordings. On small
     // screens the category sits below the fold, so scroll it into view first.
@@ -42,7 +48,7 @@ void main() {
     final play = find.bySemanticsLabel(RegExp(r'^(Écouter|Play) '));
     await _waitFor(tester, play, timeout: const Duration(seconds: 60));
     await _settle(tester);
-    await binding.takeScreenshot('02-categorie');
+    await _shot(binding, tester, '02-categorie');
 
     // Start the first recording: its row turns burgundy and the player bar
     // appears at the bottom of this very page.
@@ -50,27 +56,38 @@ void main() {
     final pause = find.byKey(const Key('miniplayer_playpause'));
     await _waitFor(tester, pause, timeout: const Duration(seconds: 60));
     await _settle(tester, const Duration(seconds: 3));
-    await binding.takeScreenshot('03-lecture');
+    await _shot(binding, tester, '03-lecture');
 
     // Back to the home page: the bar follows.
     // (The home list is still scrolled to the category: wait for that text.)
-    await tester.tap(find.byIcon(Icons.arrow_back).first);
+    await tester.tap(find.byIcon(Platform.isIOS ? Icons.arrow_back_ios : Icons.arrow_back).first);
     await _waitFor(tester, find.text(_category));
     await _settle(tester, const Duration(seconds: 2));
-    await binding.takeScreenshot('04-accueil-lecture');
+    await _shot(binding, tester, '04-accueil-lecture');
 
     // The same in dark mode, through the app's own theme setting.
     app.settingsBloc!.theme('dark');
     await _settle(tester, const Duration(seconds: 2));
-    await binding.takeScreenshot('05-accueil-sombre');
+    await _shot(binding, tester, '05-accueil-sombre');
     app.settingsBloc!.theme('system');
     await _settle(tester, const Duration(seconds: 2));
 
     // Stop: silence, back to 00:00, the recording still there to start again.
     await tester.tap(find.byKey(const Key('miniplayer_stop')));
     await _settle(tester, const Duration(seconds: 2));
-    await binding.takeScreenshot('06-accueil-arret');
+    await _shot(binding, tester, '06-accueil-arret');
   }, timeout: const Timeout(Duration(minutes: 6)));
+}
+
+/// One store picture: from the Flutter surface on Android, by the simulator on iOS.
+Future<void> _shot(IntegrationTestWidgetsFlutterBinding binding, WidgetTester tester, String name) async {
+  if (Platform.isIOS) {
+    // ignore: avoid_print
+    print('SHOT:$name');
+    await _settle(tester, const Duration(seconds: 6));
+  } else {
+    await binding.takeScreenshot(name);
+  }
 }
 
 /// Pumps real time until [finder] matches, or fails after [timeout]. On failure
