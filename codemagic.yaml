@@ -79,11 +79,11 @@ workflows:
           #!/bin/bash
           xcodebuild -version
           if ! flutter build ios --simulator --debug > build-sim.log 2>&1; then
-            grep -v -E "Target Integrity|Pods\.xcodeproj$" build-sim.log | tail -40
-            echo "=== xcodebuild, errors only"
-            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
-              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build 2>&1 |
-              grep -E "error:|Error:|\*\* BUILD" | sort -u | head -60
+            echo "=== errors in the build log ($(wc -l < build-sim.log) lines)"
+            grep -n -E "error:|rror \(Xcode\)|fatal error|\(Xcode\): |failed|Undefined symbol|ld: " build-sim.log |
+              grep -v -E "Target Integrity|deprecated|-Werror" | cut -c1-400 | awk '!seen[$0]++' | head -80
+            echo "=== end of the build log"
+            grep -v -E "^ +[0-9]* \||^ +\|" build-sim.log | tail -25 | cut -c1-300
             exit 1
           fi
           tail -5 build-sim.log
@@ -128,3 +128,4 @@ workflows:
         ignore_failure: true
     artifacts:
       - screenshots/**/*.png
+      - build-sim.log
