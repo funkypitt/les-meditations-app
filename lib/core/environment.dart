@@ -19,8 +19,8 @@ const feedbackUrl = String.fromEnvironment('FEEDBACK_URL', defaultValue: '');
 class Environment {
   static const _applicationName = 'EnPleineConscience';
   static const _applicationUrl = 'https://www.enpleineconscience.ch';
-  static const _projectVersion = '5.0.13';
-  static const _build = '50013';
+  static const _projectVersion = '5.0.14';
+  static const _build = '50014';
 
   static var _agentString = userAgentAppString;
 

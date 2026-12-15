@@ -22,6 +22,7 @@ import 'package:anytime/state/persistent_state.dart';
 import 'package:anytime/state/queue_event_state.dart';
 import 'package:anytime/state/transcript_state_event.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:collection/collection.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:logging/logging.dart';
@@ -109,7 +110,7 @@ class DefaultAudioPlayerService extends AudioPlayerService {
         androidResumeOnClick: true,
         androidNotificationChannelName: 'Anytime Podcast Player',
         androidNotificationIcon: 'drawable/ic_stat_name',
-        androidNotificationOngoing: false,
+        androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
       ),
     ).then((value) {
@@ -455,12 +456,16 @@ class DefaultAudioPlayerService extends AudioPlayerService {
   Future<String?> _generateEpisodeUri(Episode episode) async {
     var uri = episode.contentUrl;
 
-    if (episode.downloadState == DownloadState.downloaded) {
-      uri = await resolvePath(episode);
-
-      episode.streaming = false;
+    if (episode.downloadState == DownloadState.downloaded || episode.downloaded) {
+      final localPath = await resolvePath(episode);
+      if (await File(localPath).exists()) {
+        uri = localPath;
+        episode.streaming = false;
+        return uri;
+      }
     }
 
+    episode.streaming = true;
     return uri;
   }
 
@@ -511,16 +516,17 @@ class DefaultAudioPlayerService extends AudioPlayerService {
   }
 
   MediaItem _episodeToMediaItem(Episode episode, String uri) {
+    final imageUrl = episode.imageUrl;
     return MediaItem(
       id: uri,
       title: episode.title ?? 'Unknown Title',
       artist: episode.author ?? 'Unknown Title',
-      artUri: Uri.parse(episode.imageUrl!),
+      artUri: imageUrl != null && imageUrl.isNotEmpty ? Uri.tryParse(imageUrl) : null,
       duration: Duration(seconds: episode.duration),
       extras: <String, dynamic>{
         // A guided meditation always starts at the beginning: no stored position.
         'position': 0,
-        'downloaded': episode.downloaded,
+        'downloaded': !episode.streaming,
         'speed': _playbackSpeed,
         'trim': _trimSilence,
         'boost': _volumeBoost,
@@ -896,13 +902,29 @@ class _DefaultAudioPlayerHandler extends BaseAudioHandler with SeekHandler {
   );
 
   DateTime? _pausedAt;
+  late final Future<void> _audioSessionReady;
 
   _DefaultAudioPlayerHandler({
     required this.repository,
     required this.settings,
     required this.podcastService,
   }) {
+    _audioSessionReady = _configureAudioSession();
     _initPlayer();
+  }
+
+  /// Configures the platform audio session for continuous guided speech:
+  /// - iOS: `AVAudioSessionCategory.playback` + `spokenAudio` mode so playback
+  ///   continues with the screen locked (including 60+ min sessions) and ignores
+  ///   the silent switch.
+  /// - Android: `speech` content type + `media` usage with pause-on-duck.
+  Future<void> _configureAudioSession() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration.speech());
+    } catch (e) {
+      log.warning('Failed to configure audio session: $e');
+    }
   }
 
   void _initPlayer() {
@@ -953,9 +975,11 @@ class _DefaultAudioPlayerHandler extends BaseAudioHandler with SeekHandler {
 
     log.fine('loading new track ${mediaItem.id} - from position ${start.inSeconds} (${start.inMilliseconds})');
 
+    await _audioSessionReady;
+
     var source = downloaded
         ? AudioSource.uri(
-            Uri.parse("file://${mediaItem.id}"),
+            Uri.file(mediaItem.id),
             tag: mediaItem.id,
           )
         : AudioSource.uri(Uri.parse(mediaItem.id), tag: mediaItem.id);
@@ -994,14 +1018,17 @@ class _DefaultAudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       log.fine('  - ${e.message}');
       await stop();
       log.fine(e);
+      rethrow;
     } on PlayerInterruptedException catch (e) {
       log.fine('PlayerInterruptedException');
       await stop();
       log.fine(e);
+      rethrow;
     } catch (e) {
       log.fine('General playback exception');
       await stop();
       log.fine(e);
+      rethrow;
     }
 
     super.mediaItem.add(_currentItem);
