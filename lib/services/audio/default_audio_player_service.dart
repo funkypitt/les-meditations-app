@@ -457,11 +457,16 @@ class DefaultAudioPlayerService extends AudioPlayerService {
     var uri = episode.contentUrl;
 
     if (episode.downloadState == DownloadState.downloaded || episode.downloaded) {
-      final localPath = await resolvePath(episode);
-      if (await File(localPath).exists()) {
-        uri = localPath;
-        episode.streaming = false;
-        return uri;
+      try {
+        final localPath = await resolvePath(episode);
+        if (await File(localPath).exists()) {
+          uri = localPath;
+          episode.streaming = false;
+          return uri;
+        }
+      } catch (e) {
+        // An episode marked as downloaded without a usable path: stream it.
+        log.fine('No local file for episode ${episode.guid}: $e');
       }
     }
 
@@ -1020,10 +1025,11 @@ class _DefaultAudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       log.fine(e);
       rethrow;
     } on PlayerInterruptedException catch (e) {
+      // Loading was cut short by a newer request (another episode, or stop):
+      // not a playback error, and the caller must not stop what replaced it.
       log.fine('PlayerInterruptedException');
       await stop();
       log.fine(e);
-      rethrow;
     } catch (e) {
       log.fine('General playback exception');
       await stop();
