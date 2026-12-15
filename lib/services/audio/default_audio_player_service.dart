@@ -580,7 +580,22 @@ class DefaultAudioPlayerService extends AudioPlayerService {
     _updateQueueState();
   }
 
+  bool _completing = false;
+
+  /// The end of a recording is reported more than once (the pause that
+  /// follows it is an event too): handle it once at a time.
   Future<void> _completed() async {
+    if (_completing) return;
+    _completing = true;
+
+    try {
+      await _handleCompleted();
+    } finally {
+      _completing = false;
+    }
+  }
+
+  Future<void> _handleCompleted() async {
     await _saveCurrentEpisodePosition(complete: true);
 
     log.fine('We have completed episode ${_currentEpisode?.title}');
@@ -624,6 +639,8 @@ class DefaultAudioPlayerService extends AudioPlayerService {
         // End of the recording: silence, back to 00:00, recording kept so it
         // can be started again from the mini player.
         _queue = <Episode>[];
+        // Say so at once: the buttons must not wait for the player to settle.
+        _playingState.add(AudioState.pausing);
         await _audioHandler.customAction('reset');
         await _onUpdatePosition();
       }
@@ -1045,6 +1062,12 @@ class _DefaultAudioPlayerHandler extends BaseAudioHandler with SeekHandler {
     log.fine('play() triggered');
 
     await _resetIfStale();
+
+    // At the very end of a recording, play means: from the beginning.
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
+
     await _player.play();
   }
 
@@ -1168,7 +1191,10 @@ class _DefaultAudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       processingState: {
         ProcessingState.idle: _player.playing ? AudioProcessingState.ready : AudioProcessingState.idle,
         ProcessingState.loading: AudioProcessingState.loading,
-        ProcessingState.buffering: AudioProcessingState.buffering,
+        // A paused player that is "buffering" has nothing to wait for (iOS can
+        // stay in that state for ever after a seek while paused): it is ready,
+        // and the play button must answer.
+        ProcessingState.buffering: _player.playing ? AudioProcessingState.buffering : AudioProcessingState.ready,
         ProcessingState.ready: AudioProcessingState.ready,
         ProcessingState.completed: AudioProcessingState.completed,
       }[_player.processingState]!,
